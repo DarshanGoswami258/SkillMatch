@@ -1,55 +1,104 @@
 import streamlit as st
 from Pdfextractor import text_extractor
 import google.generativeai as genai
-import os 
+import os
 
-# Configure trhe model 
-key = os.getenv('GOOGLE_API_KEY')
-genai.configure(api_key= key)
-model = genai.GenerativeModel('gemini-2.5-flash-lite')
-resume_text = job_desc = None
+# =============================
+# CONFIGURATION
+# =============================
+st.set_page_config(
+    page_title="SkillMatch - AI Resume Matcher",
+    page_icon="📝",
+    layout="wide",
+)
 
-# upload resume 
-st.sidebar.title(":orange[Upload your resume (pdf only)]")
+# Title Section
+st.title("📝 SkillMatch: AI-Powered Resume & Job Fit Analyzer")
+st.markdown(
+    """
+    Welcome to **SkillMatch** 🚀  
+    This AI tool helps you **match your resume with any job description** and gives you:
+    - ✅ ATS Score & Keyword Match  
+    - ✅ Chances of Getting Shortlisted  
+    - ✅ SWOT Analysis  
+    - ✅ Resume Improvement Tips  
+    - ✅ Customised Resume Drafts  
+    
+    ---
+    """
+)
 
-file = st.sidebar.file_uploader('Resume', type=['pdf'])
+# =============================
+# SIDEBAR SECTION
+# =============================
+st.sidebar.header("📂 Upload Section")
+
+file = st.sidebar.file_uploader("Upload your Resume (PDF only)", type=["pdf"])
+job_desc = st.sidebar.text_area("📄 Paste Job Description", max_chars=10000, height=250)
+
+# Google Generative AI Setup
+key = os.getenv("GOOGLE_API_KEY")
+genai.configure(api_key=key)
+model = genai.GenerativeModel("gemini-2.5-flash-lite")
+
+# Extract Resume Text
+resume_text = None
 if file:
-        resume_text = text_extractor(file)
-        # st.write(resume_text)
-        
-# let define the main page 
-st.title(":orange[Skill Match] :blue[AI Assistant skill matching tool]")
-st.markdown("#### This application will match your resume and the job description . It will create a detailed report on the match")
-tips = ''' Follow these steps to proceed:
-1. Upload your resume (pdf only).
-2. Copy and past the job description for which you are applying for.
-3. Click the button and see the magic 
-'''
+    resume_text = text_extractor(file)
 
-st.write(tips)
+# =============================
+# MAIN LAYOUT
+# =============================
+col1, col2 = st.columns([1, 2])
 
-job_desc=st.text_area("Copy and Paste the Job Description here(Press Cntrl + enter to run)",max_chars=10000)
+with col1:
+    st.subheader("📌 Instructions")
+    st.markdown(
+        """
+        1. Upload your **Resume (PDF)**  
+        2. Paste the **Job Description**  
+        3. Click **Analyze Match** below 👇  
+        """
+    )
 
-prompt=f'''
-Assume you are expert in skill matching and creating profiles.
-Match the following resume with the job description provided by the user.
-Resume: {resume_text}
-Job_Description: {job_desc}
+    if st.button("🚀 Analyze Match", use_container_width=True):
+        if job_desc and resume_text:
+            prompt = f"""
+            Assume you are expert in skill matching and creating profiles.
+            Match the following resume with the job description provided by the user.
 
-Your output should be as follows:
-* Give a brief description of the applicant in 3-5 lines.
-* Give a range of expected ATS score along with the matching and non matching keywords.
-* Give the chances of getting sorlisted for this position in percentage.
-* perform SWOT analysis and discuss each and everything in bullets points
-* Suggest what all improvement can be made in resume in order get better ats and increase percentage of getting shortlisted.
-* Also create two customised resumes as per the job description provided and increase percentage of getting shortlisted.
-* prepare one page resume in such a way that can be copied and converted in word and can be converted to pdf.
-* use bullet points and table wherever required 
-'''
+            Resume: {resume_text}
+            Job_Description: {job_desc}
 
-if job_desc:
-        if resume_text:
+            Your output should be as follows:
+            * Brief description of the applicant in 3-5 lines.
+            * ATS score range with matching and non-matching keywords.
+            * Chances of getting shortlisted (in percentage).
+            * SWOT analysis (bulleted).
+            * Resume improvement tips.
+            * Create two customised resumes as per job description.
+            * Prepare a one-page resume (ATS-optimized).
+            * Use bullet points and tables wherever required.
+            """
+
+            with st.spinner("🔍 Analyzing your Resume..."):
                 response = model.generate_content(prompt)
-                st.write(response.text)
+            st.session_state["analysis_result"] = response.text
         else:
-                st.write('Please upload resume')
+            st.warning("⚠️ Please upload a resume and paste the job description.")
+
+with col2:
+    st.subheader("📊 AI Analysis Result")
+    if "analysis_result" in st.session_state:
+        st.success("✅ Analysis Completed!")
+        st.write(st.session_state["analysis_result"])
+    else:
+        st.info("Results will appear here after analysis.")
+
+# Footer
+st.markdown(
+    """
+    ---
+    🔗 Built with ❤️ using [Streamlit](https://streamlit.io/) & Google Generative AI  
+    """
+)
